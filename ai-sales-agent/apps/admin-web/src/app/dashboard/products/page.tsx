@@ -2,16 +2,33 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import MarketplacePreview from '@/components/MarketplacePreview';
 
 interface Product {
-  id: string; name: string; description: string; listedPrice: number; floorPrice: number; category: string | null; status: string; createdAt: string;
+  id: string; 
+  name: string; 
+  description: string; 
+  listedPrice: number; 
+  floorPrice: number; 
+  category: string | null; 
+  images: string[];
+  status: string; 
+  createdAt: string;
 }
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [showModal, setShowModal] = useState(false);
+  const [showPreview, setShowPreview] = useState<Product | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
-  const [form, setForm] = useState({ name: '', description: '', listedPrice: '', floorPrice: '', category: '' });
+  const [form, setForm] = useState({ 
+    name: '', 
+    description: '', 
+    listedPrice: '', 
+    floorPrice: '', 
+    category: '',
+    imagesRaw: '' // New field for comma-separated URLs or manual entry
+  });
   const [error, setError] = useState('');
 
   const loadProducts = async () => {
@@ -25,14 +42,21 @@ export default function ProductsPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: '', description: '', listedPrice: '', floorPrice: '', category: '' });
+    setForm({ name: '', description: '', listedPrice: '', floorPrice: '', category: '', imagesRaw: '' });
     setError('');
     setShowModal(true);
   };
 
   const openEdit = (p: Product) => {
     setEditing(p);
-    setForm({ name: p.name, description: p.description, listedPrice: String(p.listedPrice), floorPrice: String(p.floorPrice), category: p.category || '' });
+    setForm({ 
+      name: p.name, 
+      description: p.description, 
+      listedPrice: String(p.listedPrice), 
+      floorPrice: String(p.floorPrice), 
+      category: p.category || '',
+      imagesRaw: (p.images || []).join(', ')
+    });
     setError('');
     setShowModal(true);
   };
@@ -40,13 +64,22 @@ export default function ProductsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    
+    // Process images
+    const images = form.imagesRaw
+      .split(',')
+      .map((url: string) => url.trim())
+      .filter((url: string) => url.length > 0);
+
     const body = {
       name: form.name,
       description: form.description,
       listedPrice: parseFloat(form.listedPrice),
       floorPrice: parseFloat(form.floorPrice),
       category: form.category || undefined,
+      images: images
     };
+    
     if (body.floorPrice > body.listedPrice) { setError('Floor price cannot exceed listed price'); return; }
     try {
       if (editing) {
@@ -73,7 +106,7 @@ export default function ProductsPage() {
   };
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <div className="space-y-5 animate-fade-in pb-20">
 
       {/* Page header */}
       <div className="flex items-center justify-between">
@@ -99,17 +132,28 @@ export default function ProductsPage() {
               <th className="table-header text-left">Product</th>
               <th className="table-header text-left">Category</th>
               <th className="table-header text-right">Listed Price</th>
-              <th className="table-header text-right">Floor Price</th>
+              <th className="table-header text-right hide-mobile">Floor Price</th>
               <th className="table-header text-center">Status</th>
               <th className="table-header text-center">Actions</th>
             </tr>
           </thead>
           <tbody>
             {products.map(p => (
-              <tr key={p.id} className="table-row">
+              <tr key={p.id} className="table-row group">
                 <td className="table-cell">
-                  <p className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{p.name}</p>
-                  <p className="text-xs mt-0.5 max-w-xs truncate" style={{ color: 'var(--color-text-muted)' }}>{p.description}</p>
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden border border-slate-200 flex-shrink-0">
+                       {p.images && p.images.length > 0 ? (
+                         <img src={p.images[0]} alt="" className="w-full h-full object-cover" />
+                       ) : (
+                         <div className="w-full h-full flex items-center justify-center text-[10px] text-slate-400 font-bold uppercase tracking-wider">No Pic</div>
+                       )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-medium truncate" style={{ color: 'var(--color-text-primary)' }}>{p.name}</p>
+                      <p className="text-xs mt-0.5 max-w-xs truncate" style={{ color: 'var(--color-text-muted)' }}>{p.description}</p>
+                    </div>
+                  </div>
                 </td>
                 <td className="table-cell">
                   <span className="badge badge-gray">{p.category || '—'}</span>
@@ -117,18 +161,27 @@ export default function ProductsPage() {
                 <td className="table-cell text-right font-mono font-semibold" style={{ color: 'var(--color-text-primary)' }}>
                   ${p.listedPrice.toLocaleString()}
                 </td>
-                <td className="table-cell text-right font-mono font-semibold" style={{ color: 'var(--color-accent)' }}>
+                <td className="table-cell text-right font-mono font-semibold hide-mobile" style={{ color: 'var(--color-accent)' }}>
                   ${p.floorPrice.toLocaleString()}
                 </td>
                 <td className="table-cell text-center">
                   <span className={`badge ${p.status === 'ACTIVE' ? 'badge-green' : 'badge-red'}`}>{p.status}</span>
                 </td>
                 <td className="table-cell text-center">
-                  <div className="flex items-center justify-center gap-1">
-                    <button onClick={() => openEdit(p)} className="btn-ghost text-xs px-3 py-1.5">Edit</button>
+                  <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button 
+                      onClick={() => setShowPreview(p)} 
+                      className="p-1.5 rounded-md hover:bg-slate-100 text-blue-600 transition-colors tooltip"
+                      title="Preview on Facebook Marketplace"
+                    >
+                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
+                      </svg>
+                    </button>
+                    <button onClick={() => openEdit(p)} className="btn-ghost text-xs px-2 py-1">Edit</button>
                     <button
                       onClick={() => toggleStatus(p)}
-                      className="btn-ghost text-xs px-3 py-1.5"
+                      className="btn-ghost text-xs px-2 py-1"
                       style={{ color: p.status === 'ACTIVE' ? 'var(--color-danger)' : 'var(--color-success)' }}
                     >
                       {p.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
@@ -148,15 +201,14 @@ export default function ProductsPage() {
         </table>
       </div>
 
-      {/* Modal */}
+      {/* Product Edit/Create Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in" style={{ background: 'rgba(28,26,24,0.4)' }}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 animate-fade-in" style={{ background: 'rgba(28,26,24,0.4)' }}>
           <div
-            className="w-full max-w-lg rounded-lg overflow-hidden"
+            className="w-full max-w-xl rounded-xl overflow-hidden shadow-2xl"
             style={{
               background: 'var(--color-surface)',
               border: '1px solid var(--color-border)',
-              boxShadow: 'var(--shadow-modal)',
             }}
           >
             {/* Modal header */}
@@ -169,10 +221,8 @@ export default function ProductsPage() {
               </h3>
               <button
                 onClick={() => setShowModal(false)}
-                className="p-1.5 rounded-md transition-colors"
+                className="p-1.5 rounded-md transition-colors hover:bg-slate-100"
                 style={{ color: 'var(--color-text-muted)' }}
-                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--color-surface-raised)'; }}
-                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = ''; }}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -181,7 +231,7 @@ export default function ProductsPage() {
             </div>
 
             {/* Modal body */}
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="p-6 space-y-5">
               {error && (
                 <div
                   className="px-4 py-3 rounded-md text-sm"
@@ -191,54 +241,76 @@ export default function ProductsPage() {
                 </div>
               )}
 
-              <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>
-                  Product Name <span style={{ color: 'var(--color-danger)' }}>*</span>
-                </label>
-                <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className="input-field" required />
+              <div className="grid grid-cols-2 gap-5">
+                 <div className="col-span-2">
+                    <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
+                      Product Name <span style={{ color: 'var(--color-danger)' }}>*</span>
+                    </label>
+                    <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className="input-field" required placeholder="e.g. iPhone 15 Pro Max" />
+                 </div>
+
+                 <div className="col-span-2">
+                    <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
+                      Description <span style={{ color: 'var(--color-danger)' }}>*</span>
+                    </label>
+                    <textarea
+                      value={form.description}
+                      onChange={e => setForm({ ...form, description: e.target.value })}
+                      className="input-field min-h-[100px] resize-none"
+                      required
+                      placeholder="Enter detailed product description..."
+                    />
+                 </div>
+
+                 <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
+                      Listed Price ($) <span style={{ color: 'var(--color-danger)' }}>*</span>
+                    </label>
+                    <input type="number" step="0.01" value={form.listedPrice} onChange={e => setForm({ ...form, listedPrice: e.target.value })} className="input-field" required fill-available="" />
+                 </div>
+                 <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
+                      Floor Price ($) <span style={{ color: 'var(--color-danger)' }}>*</span>
+                    </label>
+                    <input type="number" step="0.01" value={form.floorPrice} onChange={e => setForm({ ...form, floorPrice: e.target.value })} className="input-field" required />
+                 </div>
+
+                 <div className="col-span-2">
+                    <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
+                      Category
+                    </label>
+                    <input value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} className="input-field" placeholder="e.g. Electronics, Furniture" />
+                 </div>
+
+                 <div className="col-span-2">
+                    <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
+                      Image URLs (comma separated)
+                    </label>
+                    <textarea 
+                      value={form.imagesRaw} 
+                      onChange={e => setForm({ ...form, imagesRaw: e.target.value })} 
+                      className="input-field min-h-[80px] text-xs font-mono" 
+                      placeholder="https://example.com/image1.jpg, https://example.com/image2.jpg"
+                    />
+                    <p className="text-[10px] mt-1.5 text-slate-400">Add multiple image links separated by commas. These will be used for the FB Marketplace preview.</p>
+                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>
-                  Description <span style={{ color: 'var(--color-danger)' }}>*</span>
-                </label>
-                <textarea
-                  value={form.description}
-                  onChange={e => setForm({ ...form, description: e.target.value })}
-                  className="input-field min-h-[80px] resize-none"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>
-                    Listed Price ($) <span style={{ color: 'var(--color-danger)' }}>*</span>
-                  </label>
-                  <input type="number" step="0.01" value={form.listedPrice} onChange={e => setForm({ ...form, listedPrice: e.target.value })} className="input-field" required />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>
-                    Floor Price ($) <span style={{ color: 'var(--color-danger)' }}>*</span>
-                  </label>
-                  <input type="number" step="0.01" value={form.floorPrice} onChange={e => setForm({ ...form, floorPrice: e.target.value })} className="input-field" required />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>
-                  Category
-                </label>
-                <input value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} className="input-field" placeholder="e.g. Electronics" />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-2" style={{ borderTop: '1px solid var(--color-border)' }}>
-                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary mt-4">Cancel</button>
-                <button type="submit" className="btn-primary mt-4">{editing ? 'Save Changes' : 'Create Product'}</button>
+              <div className="flex justify-end gap-3 pt-6" style={{ borderTop: '1px solid var(--color-border)' }}>
+                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancel</button>
+                <button type="submit" className="btn-primary">{editing ? 'Save Changes' : 'Create Product'}</button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {/* FB Marketplace Preview Modal */}
+      {showPreview && (
+        <MarketplacePreview 
+          product={showPreview} 
+          onClose={() => setShowPreview(null)} 
+        />
       )}
     </div>
   );

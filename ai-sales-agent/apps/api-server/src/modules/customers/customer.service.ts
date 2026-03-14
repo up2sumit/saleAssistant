@@ -27,15 +27,28 @@ export class CustomerService {
     phone?: string;
     email?: string;
   }) {
-    // Try to find existing customer by name + channel for demo purposes
-    const existing = await prisma.customer.findFirst({
+    // Try to find existing customer by email or phone first (more unique)
+    if (params.email || params.phone) {
+      const existingUnique = await prisma.customer.findFirst({
+        where: {
+          OR: [
+            ...(params.email ? [{ email: params.email }] : []),
+            ...(params.phone ? [{ phone: params.phone }] : []),
+          ],
+        },
+      });
+      if (existingUnique) return existingUnique;
+    }
+
+    // Fallback to name + channel for legacy/demo purposes
+    const existingByName = await prisma.customer.findFirst({
       where: {
         name: params.name,
         sourceChannel: params.channel,
       },
     });
 
-    if (existing) return existing;
+    if (existingByName) return existingByName;
 
     return prisma.customer.create({
       data: {

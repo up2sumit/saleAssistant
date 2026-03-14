@@ -34,6 +34,7 @@ model Product {
   listedPrice Float
   floorPrice  Float
   category    String?
+  images      String   @default("[]")
   status      String   @default("ACTIVE")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

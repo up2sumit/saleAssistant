@@ -1,5 +1,6 @@
 import { AIProvider } from './ai.provider';
 import { MockAIProvider } from './mock.provider';
+import { OpenAIProvider } from './openai.provider';
 import { env } from '../../config/env';
 
 let aiProviderInstance: AIProvider | null = null;
@@ -14,10 +15,8 @@ export function getAIProvider(): AIProvider {
 
   switch (env.AI_PROVIDER) {
     case 'openai':
-      // OpenAI provider can be imported here when available
-      // For now, fall back to mock with a warning
-      console.warn('OpenAI provider not yet implemented. Falling back to mock.');
-      aiProviderInstance = new MockAIProvider();
+      console.log('🤖 Initializing OpenAI AI Provider...');
+      aiProviderInstance = new OpenAIProvider();
       break;
     case 'mock':
     default:

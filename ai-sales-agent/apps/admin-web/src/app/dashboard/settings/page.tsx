@@ -14,6 +14,35 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
+        {/* Profile & Team Navigation */}
+        <a href="/dashboard/settings/profile" className="card group hover:border-accent transition-all duration-300">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-white transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold group-hover:text-accent transition-colors" style={{ color: 'var(--color-text-primary)' }}>My Profile</h3>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Update your account details and password</p>
+            </div>
+          </div>
+        </a>
+
+        <a href="/dashboard/settings/team" className="card group hover:border-accent transition-all duration-300">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-white transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold group-hover:text-accent transition-colors" style={{ color: 'var(--color-text-primary)' }}>Team Management</h3>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Invite and manage admin users and roles</p>
+            </div>
+          </div>
+        </a>
+
         {/* AI Configuration */}
         <div className="card">
           <h3 className="text-sm font-semibold mb-5" style={{ color: 'var(--color-text-primary)' }}>AI Engine</h3>

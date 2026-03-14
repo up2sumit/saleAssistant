@@ -113,7 +113,7 @@ export interface NegotiationDecision {
     name: string;
     description: string;
     listedPrice: number;
-    floorPrice: number;
+    floorPrice?: number;
   };
 }
 

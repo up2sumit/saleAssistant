@@ -14,14 +14,18 @@ const envSchema = z.object({
   COOKIE_SECRET: z.string().min(16, 'COOKIE_SECRET must be at least 16 characters'),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   DATABASE_URL: z.string().default('file:./dev.db'),
-  AI_PROVIDER: z.enum(['mock', 'openai']).default('mock'),
-  OPENAI_API_KEY: z.string().optional(),
   ADMIN_EMAIL: z.string().email().default('admin@salesagent.demo'),
   ADMIN_PASSWORD: z.string().min(8).default('Demo@2024Secure!'),
   ADMIN_NAME: z.string().default('Demo Admin'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(900000),
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().default(100),
-  AUTH_RATE_LIMIT_MAX: z.coerce.number().default(10),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().default(100),
+  FB_PAGE_ACCESS_TOKEN: z.string().optional(),
+  FB_VERIFY_TOKEN: z.string().optional(),
+  FB_APP_SECRET: z.string().optional(),
+  AI_PROVIDER: z.enum(['mock', 'openai']).default('mock'),
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_MODEL: z.string().default('gpt-4-turbo'),
 });
 
 function validateEnv() {

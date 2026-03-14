@@ -7,16 +7,17 @@ import { CreateProductInput, UpdateProductInput } from './product.validator';
 export class ProductService {
   static async getAll(status?: string) {
     const where = status ? { status } : {};
-    return prisma.product.findMany({
+    const products = await prisma.product.findMany({
       where,
       orderBy: { createdAt: 'desc' },
     });
+    return products.map(p => ({ ...p, images: JSON.parse(p.images) }));
   }
 
   static async getById(id: string) {
     const product = await prisma.product.findUnique({ where: { id } });
     if (!product) throw new NotFoundError('Product not found');
-    return product;
+    return { ...product, images: JSON.parse(product.images) };
   }
 
   static async create(data: CreateProductInput, adminId: string) {
@@ -27,6 +28,7 @@ export class ProductService {
         listedPrice: data.listedPrice,
         floorPrice: data.floorPrice,
         category: data.category || null,
+        images: JSON.stringify(data.images || []),
       },
     });
 
@@ -39,7 +41,7 @@ export class ProductService {
       metadata: { name: product.name, listedPrice: product.listedPrice },
     });
 
-    return product;
+    return { ...product, images: JSON.parse(product.images) };
   }
 
   static async update(id: string, data: UpdateProductInput, adminId: string) {
@@ -61,6 +63,7 @@ export class ProductService {
         ...(data.listedPrice !== undefined && { listedPrice: data.listedPrice }),
         ...(data.floorPrice !== undefined && { floorPrice: data.floorPrice }),
         ...(data.category !== undefined && { category: data.category }),
+        ...(data.images !== undefined && { images: JSON.stringify(data.images) }),
         ...(data.status !== undefined && { status: data.status }),
       },
     });
@@ -74,7 +77,7 @@ export class ProductService {
       metadata: { changes: data },
     });
 
-    return product;
+    return { ...product, images: JSON.parse(product.images) };
   }
 
   static async deactivate(id: string, adminId: string) {

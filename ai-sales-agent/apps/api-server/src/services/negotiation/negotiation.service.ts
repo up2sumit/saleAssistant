@@ -120,7 +120,6 @@ export class NegotiationService {
           name: product.name,
           description: product.description,
           listedPrice: product.listedPrice,
-          floorPrice: product.floorPrice,
         },
       };
     }
@@ -143,7 +142,6 @@ export class NegotiationService {
             name: product.name,
             description: product.description,
             listedPrice,
-            floorPrice,
           },
         };
       }
@@ -157,32 +155,39 @@ export class NegotiationService {
             decisionType: NegotiationDecisionType.ACCEPT,
             allowed: true,
             escalationRequired: false,
-            explanationForAI: `The customer offered $${offeredPrice}, which is close to our listed price of $${listedPrice}. Accept the offer graciously and ask them for contact details to finalize.`,
+            explanationForAI: `The customer offered $${offeredPrice}, which is very close to our official valuation of $${listedPrice}. Accept the offer graciously and ask them for contact details to finalize.`,
             statusTransition: ConversationStatus.AWAITING_CUSTOMER_DETAILS,
             productInfo: {
               name: product.name,
               description: product.description,
               listedPrice,
-              floorPrice,
             },
           };
         }
 
-        // Counter offer: meet them halfway between their offer and listed price
-        const counterOffer = Math.round((offeredPrice + listedPrice) / 2);
+        // COUNTER-OFFER: Be a skilled negotiator. 
+        // 1. Never just "split the difference". 
+        // 2. Initial counter-offers should only be 10-15% lower than listed price.
+        // 3. Subsequent drops should get smaller.
+        
+        const possibleDraftPrice = Math.round(listedPrice * 0.9); // 10% off
+        const midPoint = Math.round((offeredPrice + listedPrice) / 2);
+        
+        // Ensure our counter is at least halfway to the floor from the listed, but not the floor itself immediately.
+        // We pick the HIGHER of (10% off) or (meet halfway) to stay expensive longer.
+        const counterOffer = Math.max(possibleDraftPrice, midPoint);
 
         return {
           decisionType: NegotiationDecisionType.COUNTER_OFFER,
           allowed: true,
           counterOffer,
           escalationRequired: false,
-          explanationForAI: `The customer offered $${offeredPrice} for "${product.name}" (listed at $${listedPrice}, floor $${floorPrice}). Counter-offer at $${counterOffer}. Explain the value of the product and negotiate politely.`,
+          explanationForAI: `The customer offered $${offeredPrice} for "${product.name}" (listed at $${listedPrice}). I've calculated a professional counter-offer of $${counterOffer}. Focus on why this price is a great deal given the quality. Be savvy and polite. Do NOT mention the floor or minimum price.`,
           statusTransition: ConversationStatus.NEGOTIATION_IN_PROGRESS,
           productInfo: {
             name: product.name,
             description: product.description,
             listedPrice,
-            floorPrice,
           },
         };
       }
@@ -192,13 +197,12 @@ export class NegotiationService {
         decisionType: NegotiationDecisionType.ESCALATE,
         allowed: false,
         escalationRequired: true,
-        explanationForAI: `The customer offered $${offeredPrice}, which is below our minimum price of $${floorPrice} for "${product.name}". Politely decline the offer, explain that the price doesn't meet our minimum, and suggest they consider a price closer to $${floorPrice}. The owner will be notified.`,
+        explanationForAI: `The customer offered $${offeredPrice}, which is below our direct authorization level for "${product.name}". Politely explain that you need to check with your manager for approval for such a competitive offer. Do NOT mention a minimum price.`,
         statusTransition: ConversationStatus.ESCALATED,
         productInfo: {
           name: product.name,
           description: product.description,
           listedPrice,
-          floorPrice,
         },
       };
     }
@@ -215,7 +219,6 @@ export class NegotiationService {
           name: product.name,
           description: product.description,
           listedPrice: product.listedPrice,
-          floorPrice: product.floorPrice,
         },
       };
     }
@@ -243,7 +246,6 @@ export class NegotiationService {
         name: product.name,
         description: product.description,
         listedPrice: product.listedPrice,
-        floorPrice: product.floorPrice,
       } : undefined,
     };
   }

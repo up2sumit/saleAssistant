@@ -18,6 +18,8 @@ import { escalationRoutes } from './modules/escalations/escalation.routes';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes';
 import { notificationRoutes } from './modules/notifications/notification.routes';
 import { auditLogRoutes } from './modules/audit-logs/audit-log.routes';
+import { adminsRoutes } from './modules/auth/admins.routes';
+import { webhookRoutes } from './modules/webhooks/webhook.routes';
 
 export function createApp(): Application {
   const app = express();
@@ -64,6 +66,7 @@ export function createApp(): Application {
     max: env.RATE_LIMIT_MAX_REQUESTS,
     standardHeaders: true,
     legacyHeaders: false,
+    skip: (req) => req.path.startsWith(`${env.API_PREFIX}/webhooks`), // Skip for simulations
     message: { success: false, error: 'Too many requests, please try again later' },
   }));
 
@@ -101,6 +104,8 @@ export function createApp(): Application {
   app.use(`${prefix}/dashboard`, dashboardRoutes);
   app.use(`${prefix}/notifications`, notificationRoutes);
   app.use(`${prefix}/audit-logs`, auditLogRoutes);
+  app.use(`${prefix}/admins`, adminsRoutes);
+  app.use(`${prefix}/webhooks`, webhookRoutes);
 
   // ==========================================
   // 404 handler

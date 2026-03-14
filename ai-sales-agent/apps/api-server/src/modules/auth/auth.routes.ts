@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { AuthService } from './auth.service';
+import { AdminsService } from './admins.service';
 import { loginSchema } from './auth.validator';
 import { authGuard } from '../../core/middleware/auth.guard';
 import { BadRequestError } from '../../core/errors';
@@ -65,6 +66,26 @@ authRouter.get('/me', authGuard, async (req: Request, res: Response, next: NextF
   try {
     const admin = await AuthService.getMe(req.user!.userId);
     res.json({ success: true, data: admin });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PATCH /api/auth/me — update own profile
+authRouter.patch('/me', authGuard, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const admin = await AdminsService.updateProfile(req.user!.userId, req.body);
+    res.json({ success: true, data: admin });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PATCH /api/auth/me/password — change own password
+authRouter.patch('/me/password', authGuard, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    await AdminsService.changeOwnPassword(req.user!.userId, req.body.currentPassword, req.body.newPassword);
+    res.json({ success: true, message: 'Password changed successfully' });
   } catch (error) {
     next(error);
   }
