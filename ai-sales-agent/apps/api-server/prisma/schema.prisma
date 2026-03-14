@@ -1,0 +1,165 @@
+// This is your Prisma schema file.
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// Admin User
+// ============================================
+model AdminUser {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("ADMIN")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ============================================
+// Product
+// ============================================
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  description String
+  listedPrice Float
+  floorPrice  Float
+  category    String?
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  conversations Conversation[]
+  leads         Lead[]
+  escalations   Escalation[]
+}
+
+// ============================================
+// Customer
+// ============================================
+model Customer {
+  id                     String   @id @default(uuid())
+  name                   String
+  phone                  String?
+  email                  String?
+  preferredContactMethod String?
+  sourceChannel          String
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  conversations Conversation[]
+  leads         Lead[]
+  escalations   Escalation[]
+}
+
+// ============================================
+// Conversation
+// ============================================
+model Conversation {
+  id               String   @id @default(uuid())
+  customerId       String
+  channel          String
+  status           String   @default("NEW_INQUIRY")
+  currentProductId String?
+  lastOfferedPrice Float?
+  agreedPrice      Float?
+  escalated        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  customer    Customer  @relation(fields: [customerId], references: [id])
+  product     Product?  @relation(fields: [currentProductId], references: [id])
+  messages    Message[]
+  leads       Lead[]
+  escalations Escalation[]
+}
+
+// ============================================
+// Message
+// ============================================
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  senderType     String
+  content        String
+  metadata       String?
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+}
+
+// ============================================
+// Lead
+// ============================================
+model Lead {
+  id             String   @id @default(uuid())
+  customerId     String
+  conversationId String
+  productId      String
+  proposedPrice  Float?
+  agreedPrice    Float?
+  status         String   @default("NEW")
+  summary        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  customer     Customer     @relation(fields: [customerId], references: [id])
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  product      Product      @relation(fields: [productId], references: [id])
+}
+
+// ============================================
+// Escalation
+// ============================================
+model Escalation {
+  id             String   @id @default(uuid())
+  conversationId String
+  customerId     String
+  productId      String
+  offeredPrice   Float
+  floorPrice     Float
+  reason         String
+  status         String   @default("PENDING")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  customer     Customer     @relation(fields: [customerId], references: [id])
+  product      Product      @relation(fields: [productId], references: [id])
+}
+
+// ============================================
+// Notification
+// ============================================
+model Notification {
+  id        String   @id @default(uuid())
+  type      String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  metadata  String?
+  createdAt DateTime @default(now())
+}
+
+// ============================================
+// Audit Log
+// ============================================
+model AuditLog {
+  id         String   @id @default(uuid())
+  action     String
+  actorType  String
+  actorId    String?
+  entityType String
+  entityId   String?
+  metadata   String?
+  createdAt  DateTime @default(now())
+}

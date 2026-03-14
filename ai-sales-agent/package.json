@@ -1,0 +1,27 @@
+{
+  "name": "ai-sales-agent",
+  "private": true,
+  "scripts": {
+    "dev:api": "pnpm --filter api-server dev",
+    "dev:web": "pnpm --filter admin-web dev",
+    "dev": "concurrently \"pnpm run dev:api\" \"pnpm run dev:web\"",
+    "build:api": "pnpm --filter api-server build",
+    "build:web": "pnpm --filter admin-web build",
+    "build": "pnpm run build:api && pnpm run build:web",
+    "start:api": "pnpm --filter api-server start",
+    "start:web": "pnpm --filter admin-web start",
+    "start": "concurrently \"pnpm run start:api\" \"pnpm run start:web\"",
+    "serve": "pnpm run build && pnpm run start",
+    "seed": "pnpm --filter api-server seed",
+    "db:migrate": "pnpm --filter api-server db:migrate",
+    "db:push": "pnpm --filter api-server db:push",
+    "lint": "pnpm -r lint"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

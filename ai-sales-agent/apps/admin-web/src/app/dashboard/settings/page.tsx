@@ -1,0 +1,107 @@
+'use client';
+
+export default function SettingsPage() {
+  return (
+    <div className="space-y-5 animate-fade-in">
+
+      {/* Page header */}
+      <div>
+        <h2 className="text-lg font-semibold" style={{ color: 'var(--color-text-primary)' }}>Settings</h2>
+        <p className="text-sm mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
+          System configuration and integration status
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+        {/* AI Configuration */}
+        <div className="card">
+          <h3 className="text-sm font-semibold mb-5" style={{ color: 'var(--color-text-primary)' }}>AI Engine</h3>
+          <div className="space-y-4">
+            <div>
+              <p className="text-xs font-medium mb-1.5" style={{ color: 'var(--color-text-muted)' }}>Active provider</p>
+              <div className="flex items-center gap-2">
+                <span className="badge badge-green">Mock (Demo Mode)</span>
+                <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Set <code className="font-mono">AI_PROVIDER=openai</code> for real AI</p>
+              </div>
+            </div>
+            <div>
+              <p className="text-xs font-medium mb-1.5" style={{ color: 'var(--color-text-muted)' }}>Negotiation mode</p>
+              <p className="text-sm" style={{ color: 'var(--color-text-primary)' }}>Enforced logic engine active</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Channel Status */}
+        <div className="card">
+          <h3 className="text-sm font-semibold mb-5" style={{ color: 'var(--color-text-primary)' }}>Channel Status</h3>
+          <div className="space-y-1" style={{ borderTop: '1px solid var(--color-border)' }}>
+            {[
+              { label: '💬 Messenger', status: 'Simulated' },
+              { label: '📱 WhatsApp', status: 'Simulated' },
+              { label: '📸 Instagram', status: 'Simulated' },
+            ].map(ch => (
+              <div
+                key={ch.label}
+                className="flex items-center justify-between py-3"
+                style={{ borderBottom: '1px solid var(--color-border)' }}
+              >
+                <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>{ch.label}</span>
+                <span className="badge badge-yellow">{ch.status}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs mt-3" style={{ color: 'var(--color-text-muted)' }}>
+            Real Meta API adapters can be enabled via feature flags.
+          </p>
+        </div>
+
+        {/* Security */}
+        <div className="card">
+          <h3 className="text-sm font-semibold mb-5" style={{ color: 'var(--color-text-primary)' }}>Security</h3>
+          <div className="space-y-2.5">
+            {[
+              'httpOnly cookie authentication',
+              'Input sanitization (XSS/injection prevention)',
+              'Rate limiting on all endpoints',
+              'Helmet security headers (CSP, HSTS, X-Frame)',
+              'Strict CORS policy',
+              'Audit logging on all actions',
+              'Backend-enforced pricing rules',
+              'Prompt injection prevention',
+            ].map(item => (
+              <div key={item} className="flex items-start gap-2.5">
+                <svg className="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ color: 'var(--color-success)' }}>
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                </svg>
+                <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>{item}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* System Info */}
+        <div className="card">
+          <h3 className="text-sm font-semibold mb-5" style={{ color: 'var(--color-text-primary)' }}>System Info</h3>
+          <div className="space-y-0">
+            {[
+              { key: 'Version', value: '1.0.0 (Production)' },
+              { key: 'Database', value: 'SQLite / Prisma' },
+              { key: 'Runtime', value: 'Express / Node.js' },
+              { key: 'Frontend', value: 'Next.js / Tailwind' },
+            ].map((row, i, arr) => (
+              <div
+                key={row.key}
+                className="flex justify-between items-center py-3"
+                style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--color-border)' : 'none' }}
+              >
+                <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>{row.key}</span>
+                <span className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>{row.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
