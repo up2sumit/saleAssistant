@@ -2,13 +2,22 @@ import { prisma } from '../../database/prisma/client';
 import { NotFoundError } from '../../core/errors';
 
 export class EscalationService {
-  static async getAll(filters?: { status?: string }) {
+  static async getAll(
+    filters?: { status?: string },
+    pagination?: { skip: number; take: number },
+  ): Promise<[Awaited<ReturnType<typeof prisma.escalation.findMany>>, number]> {
     const where = filters?.status ? { status: filters.status } : {};
-    return prisma.escalation.findMany({
-      where,
-      include: { customer: true, product: true, conversation: true },
-      orderBy: { createdAt: 'desc' },
-    });
+    const [data, total] = await Promise.all([
+      prisma.escalation.findMany({
+        where,
+        include: { customer: true, product: true, conversation: true },
+        orderBy: { createdAt: 'desc' },
+        skip: pagination?.skip,
+        take: pagination?.take,
+      }),
+      prisma.escalation.count({ where }),
+    ]);
+    return [data, total];
   }
 
   static async getById(id: string) {

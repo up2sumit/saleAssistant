@@ -166,24 +166,6 @@ export default function LoginPage() {
             </form>
           </div>
 
-          {/* Demo credentials */}
-          <div
-            className="mt-5 px-5 py-4 rounded-md text-center"
-            style={{
-              background: 'var(--color-surface-raised)',
-              border: '1px solid var(--color-border)',
-            }}
-          >
-            <p className="text-xs font-medium mb-1.5" style={{ color: 'var(--color-text-secondary)' }}>
-              Demo credentials
-            </p>
-            <p className="text-xs font-mono" style={{ color: 'var(--color-text-secondary)' }}>
-              admin@salesagent.demo
-            </p>
-            <p className="text-xs font-mono" style={{ color: 'var(--color-text-secondary)' }}>
-              Demo@2024Secure!
-            </p>
-          </div>
         </div>
       </div>
     </main>

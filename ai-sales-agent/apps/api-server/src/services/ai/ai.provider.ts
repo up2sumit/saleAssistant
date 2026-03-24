@@ -16,5 +16,15 @@ export interface AIProvider {
     decision: NegotiationDecision;
     conversationHistory: Array<{ role: string; content: string }>;
     channel: string;
+    customerName: string;
+    isReturningCustomer: boolean;
+    lastOfferedPrice: number | null;
+    agreedPrice: number | null;
+    collectedDetails: {
+      name?: string;
+      phone?: string;
+      email?: string;
+      preferredContactMethod?: string;
+    };
   }): Promise<string>;
 }

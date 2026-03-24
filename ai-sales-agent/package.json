@@ -15,6 +15,7 @@
     "seed": "pnpm --filter api-server seed",
     "db:migrate": "pnpm --filter api-server db:migrate",
     "db:push": "pnpm --filter api-server db:push",
+    "test": "pnpm --filter api-server test",
     "lint": "pnpm -r lint"
   },
   "engines": {

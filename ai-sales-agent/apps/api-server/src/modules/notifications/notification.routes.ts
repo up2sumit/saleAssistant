@@ -1,16 +1,16 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { NotificationService } from './notification.service';
 import { authGuard } from '../../core/middleware/auth.guard';
+import { getPagination, paginatedResponse } from '../../core/utils/pagination';
 
 const notificationRouter: Router = Router();
 notificationRouter.use(authGuard);
 
 notificationRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const page = parseInt(req.query.page as string) || 1;
-    const pageSize = parseInt(req.query.pageSize as string) || 20;
-    const result = await NotificationService.getAll(page, pageSize);
-    res.json({ success: true, ...result });
+    const pagination = getPagination(req);
+    const result = await NotificationService.getAll(pagination.page, pagination.limit);
+    res.json(paginatedResponse(result.data, result.total, pagination));
   } catch (error) { next(error); }
 });
 

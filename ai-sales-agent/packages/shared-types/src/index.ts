@@ -71,6 +71,9 @@ export type NotificationType = (typeof NotificationType)[keyof typeof Notificati
 export const AuditAction = {
   ADMIN_LOGIN: 'ADMIN_LOGIN',
   ADMIN_LOGOUT: 'ADMIN_LOGOUT',
+  ADMIN_CREATED: 'ADMIN_CREATED',
+  ADMIN_UPDATED: 'ADMIN_UPDATED',
+  ADMIN_DEACTIVATED: 'ADMIN_DEACTIVATED',
   PRODUCT_CREATED: 'PRODUCT_CREATED',
   PRODUCT_UPDATED: 'PRODUCT_UPDATED',
   PRODUCT_DEACTIVATED: 'PRODUCT_DEACTIVATED',
@@ -107,13 +110,16 @@ export interface NegotiationDecision {
   allowed: boolean;
   counterOffer?: number;
   escalationRequired: boolean;
+  needCustomerDetails: boolean;
   statusTransition?: ConversationStatus;
   explanationForAI: string;
+  offeredPrice?: number;
   productInfo?: {
     name: string;
     description: string;
     listedPrice: number;
-    floorPrice?: number;
+    floorPrice: number;
+    quantity: number;
   };
 }
 

@@ -1,14 +1,16 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { CustomerService } from './customer.service';
 import { authGuard } from '../../core/middleware/auth.guard';
+import { getPagination, paginatedResponse } from '../../core/utils/pagination';
 
 const customerRouter: Router = Router();
 customerRouter.use(authGuard);
 
-customerRouter.get('/', async (_req: Request, res: Response, next: NextFunction) => {
+customerRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const customers = await CustomerService.getAll();
-    res.json({ success: true, data: customers });
+    const pagination = getPagination(req);
+    const { data, total } = await CustomerService.getAll(pagination);
+    res.json(paginatedResponse(data, total, pagination));
   } catch (error) { next(error); }
 });
 

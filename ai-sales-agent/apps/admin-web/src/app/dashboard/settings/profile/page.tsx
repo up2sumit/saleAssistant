@@ -14,7 +14,7 @@ export default function ProfilePage() {
 
   const loadProfile = async () => {
     try {
-      const res = await api.get<{ success: boolean; data: any }>('/auth/me');
+      const res = await api.get<{ success: boolean; data: { name: string; email: string; role: string } }>('/auth/me');
       if (res.success) setProfile(res.data);
     } catch (err) {
       setError('Failed to load profile');
@@ -37,8 +37,8 @@ export default function ProfilePage() {
         // Trigger a page reload or state update for the header if needed
         window.location.reload(); 
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to update profile');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update profile');
     } finally {
       setSavingProfile(false);
     }
@@ -62,8 +62,8 @@ export default function ProfilePage() {
         setMessage('Password changed successfully');
         setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to change password');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to change password');
     } finally {
       setSavingPwd(false);
     }
@@ -98,8 +98,9 @@ export default function ProfilePage() {
 
             <form onSubmit={handleUpdateProfile} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Full Name</label>
+                <label htmlFor="profile-name" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Full Name</label>
                 <input
+                  id="profile-name"
                   value={profile.name}
                   onChange={e => setProfile({ ...profile, name: e.target.value })}
                   className="input-field"
@@ -107,8 +108,9 @@ export default function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Email Address</label>
+                <label htmlFor="profile-email" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Email Address</label>
                 <input
+                  id="profile-email"
                   type="email"
                   value={profile.email}
                   onChange={e => setProfile({ ...profile, email: e.target.value })}
@@ -117,8 +119,9 @@ export default function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Role</label>
+                <label htmlFor="profile-role" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Role</label>
                 <input
+                  id="profile-role"
                   value={profile.role}
                   className="input-field opacity-60 cursor-not-allowed"
                   disabled
@@ -142,8 +145,9 @@ export default function ProfilePage() {
             
             <form onSubmit={handleChangePassword} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Current Password</label>
+                <label htmlFor="current-password" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Current Password</label>
                 <input
+                  id="current-password"
                   type="password"
                   value={pwdForm.currentPassword}
                   onChange={e => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
@@ -152,8 +156,9 @@ export default function ProfilePage() {
                 />
               </div>
               <div style={{ borderTop: '1px solid var(--color-border)', margin: '1.5rem 0', paddingTop: '1.5rem' }}>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>New Password</label>
+                <label htmlFor="new-password" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>New Password</label>
                 <input
+                  id="new-password"
                   type="password"
                   value={pwdForm.newPassword}
                   onChange={e => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
@@ -162,8 +167,9 @@ export default function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Confirm New Password</label>
+                <label htmlFor="confirm-password" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text-primary)' }}>Confirm New Password</label>
                 <input
+                  id="confirm-password"
                   type="password"
                   value={pwdForm.confirmPassword}
                   onChange={e => setPwdForm({ ...pwdForm, confirmPassword: e.target.value })}

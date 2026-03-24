@@ -1,12 +1,19 @@
 import { prisma } from '../../database/prisma/client';
 import { NotFoundError } from '../../core/errors';
+import type { PaginationParams } from '../../core/utils/pagination';
 
 export class CustomerService {
-  static async getAll() {
-    return prisma.customer.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: { conversations: { select: { id: true, channel: true, status: true } } },
-    });
+  static async getAll(pagination: PaginationParams) {
+    const [data, total] = await Promise.all([
+      prisma.customer.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: pagination.limit,
+        skip: pagination.skip,
+        include: { conversations: { select: { id: true, channel: true, status: true } } },
+      }),
+      prisma.customer.count(),
+    ]);
+    return { data, total };
   }
 
   static async getById(id: string) {

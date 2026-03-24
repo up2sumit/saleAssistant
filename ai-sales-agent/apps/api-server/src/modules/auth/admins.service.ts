@@ -3,6 +3,8 @@ import { prisma } from '../../database/prisma/client';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../core/errors';
 import { AuditService } from '../audit-logs/audit.service';
 import { AuditAction, ActorType } from 'shared-types';
+import type { PaginationParams } from '../../core/utils/pagination';
+import type { CreateAdminInput, UpdateAdminInput } from './admins.routes';
 
 const SALT_ROUNDS = 12;
 
@@ -10,24 +12,30 @@ export class AdminsService {
   /**
    * List all admin users (except passwords)
    */
-  static async listAdmins() {
-    return prisma.adminUser.findMany({
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        active: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+  static async listAdmins(pagination: PaginationParams) {
+    const [data, total] = await Promise.all([
+      prisma.adminUser.findMany({
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          active: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: pagination.limit,
+        skip: pagination.skip,
+      }),
+      prisma.adminUser.count(),
+    ]);
+    return { data, total };
   }
 
   /**
    * Create a new admin user
    */
-  static async createAdmin(data: any, actorId: string) {
+  static async createAdmin(data: CreateAdminInput, actorId: string) {
     const existing = await prisma.adminUser.findUnique({ where: { email: data.email } });
     if (existing) throw new BadRequestError('Email already in use');
 
@@ -43,7 +51,7 @@ export class AdminsService {
     });
 
     await AuditService.log({
-      action: AuditAction.PRODUCT_CREATED as any, // Reusing similar type for now if ADMIN_CREATED doesn't exist in shared-types
+      action: AuditAction.ADMIN_CREATED,
       actorType: ActorType.ADMIN,
       actorId,
       entityType: 'AdminUser',
@@ -51,14 +59,14 @@ export class AdminsService {
       metadata: { email: admin.email, role: admin.role },
     });
 
-    const { password, ...result } = admin;
+    const { password: _password, ...result } = admin;
     return result;
   }
 
   /**
    * Update an admin user (name, email, role)
    */
-  static async updateAdmin(id: string, data: any, actorId: string) {
+  static async updateAdmin(id: string, data: UpdateAdminInput, actorId: string) {
     const admin = await prisma.adminUser.findUnique({ where: { id } });
     if (!admin) throw new NotFoundError('Admin not found');
 
@@ -78,7 +86,7 @@ export class AdminsService {
     });
 
     await AuditService.log({
-      action: AuditAction.PRODUCT_UPDATED as any,
+      action: AuditAction.ADMIN_UPDATED,
       actorType: ActorType.ADMIN,
       actorId,
       entityType: 'AdminUser',
@@ -86,7 +94,7 @@ export class AdminsService {
       metadata: { changes: data },
     });
 
-    const { password, ...result } = updated;
+    const { password: _password2, ...result } = updated;
     return result;
   }
 
@@ -101,7 +109,7 @@ export class AdminsService {
     });
 
     await AuditService.log({
-      action: AuditAction.PRODUCT_UPDATED as any,
+      action: AuditAction.ADMIN_UPDATED,
       actorType: ActorType.ADMIN,
       actorId,
       entityType: 'AdminUser',
@@ -161,7 +169,7 @@ export class AdminsService {
     });
 
     await AuditService.log({
-      action: AuditAction.PRODUCT_DEACTIVATED as any,
+      action: AuditAction.ADMIN_DEACTIVATED,
       actorType: ActorType.ADMIN,
       actorId,
       entityType: 'AdminUser',

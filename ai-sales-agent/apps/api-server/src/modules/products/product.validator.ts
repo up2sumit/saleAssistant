@@ -7,6 +7,8 @@ export const createProductSchema = z.object({
   floorPrice: z.number().positive('Floor price must be positive'),
   category: z.string().max(100).optional(),
   images: z.array(z.string()).optional(),
+  sku: z.string().min(1, 'Product ID (SKU) is required').max(100),
+  quantity: z.number().int().nonnegative().optional().default(1),
 }).refine((data) => data.floorPrice <= data.listedPrice, {
   message: 'Floor price cannot exceed listed price',
   path: ['floorPrice'],
@@ -19,6 +21,8 @@ export const updateProductSchema = z.object({
   floorPrice: z.number().positive().optional(),
   category: z.string().max(100).optional(),
   images: z.array(z.string()).optional(),
+  sku: z.string().max(100).optional(),
+  quantity: z.number().int().nonnegative().optional(),
   status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
 }).refine((data) => {
   if (data.floorPrice && data.listedPrice) {

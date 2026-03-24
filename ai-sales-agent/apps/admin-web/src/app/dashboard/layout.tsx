@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { useToast } from '@/hooks/useToast';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -47,6 +48,7 @@ const navItems = [
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -99,11 +101,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   const markAllRead = async () => {
+    // Optimistic UI update
+    setUnreadCount(0);
+    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    
     try {
-      await api.patch('/notifications/read-all');
-      setUnreadCount(0);
-      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-    } catch {}
+      const res = await api.patch<{ success: boolean }>('/notifications/read-all');
+      if (!res.success) {
+        throw new Error('Failed to mark notifications as read');
+      }
+    } catch {
+      toast('Failed to mark notifications as read. Please try again.', 'error');
+      // Revert optimistic update
+      loadNotifications();
+      const res = await api.get<{success:boolean;data:{count:number}}>('/notifications/unread-count');
+      if (res.success) setUnreadCount(res.data.count);
+    }
   };
 
   const currentLabel = navItems.find(n => pathname === n.href || (n.href !== '/dashboard' && pathname?.startsWith(n.href)))?.label || 'Dashboard';
@@ -260,6 +273,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               {/* Notification Dropdown */}
               {showNotifications && (
                 <div
+                  aria-live="polite"
+                  aria-label="Notifications"
                   className="absolute right-0 top-full mt-1.5 w-80 rounded-lg overflow-hidden animate-fade-in z-50"
                   style={{
                     background: 'var(--color-surface)',

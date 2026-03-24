@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import MarketplacePreview from '@/components/MarketplacePreview';
+import { useToast } from '@/hooks/useToast';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 interface Product {
   id: string; 
@@ -12,37 +14,58 @@ interface Product {
   floorPrice: number; 
   category: string | null; 
   images: string[];
+  sku: string | null;
+  quantity: number;
   status: string; 
   createdAt: string;
 }
 
 export default function ProductsPage() {
+  const { toast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [showPreview, setShowPreview] = useState<Product | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
+  const [confirmToggle, setConfirmToggle] = useState<Product | null>(null);
   const [form, setForm] = useState({ 
     name: '', 
     description: '', 
     listedPrice: '', 
     floorPrice: '', 
     category: '',
-    imagesRaw: '' // New field for comma-separated URLs or manual entry
+    sku: '',
+    quantity: '1',
+    imagesRaw: ''
   });
   const [error, setError] = useState('');
 
   const loadProducts = async () => {
+    setLoading(true);
     try {
       const res = await api.get<{ success: boolean; data: Product[] }>('/products');
       if (res.success) setProducts(res.data);
-    } catch {}
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load products');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { loadProducts(); }, []);
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: '', description: '', listedPrice: '', floorPrice: '', category: '', imagesRaw: '' });
+    setForm({ 
+      name: '', 
+      description: '', 
+      listedPrice: '', 
+      floorPrice: '', 
+      category: '', 
+      sku: '',
+      quantity: '1',
+      imagesRaw: '' 
+    });
     setError('');
     setShowModal(true);
   };
@@ -55,6 +78,8 @@ export default function ProductsPage() {
       listedPrice: String(p.listedPrice), 
       floorPrice: String(p.floorPrice), 
       category: p.category || '',
+      sku: p.sku || '',
+      quantity: String(p.quantity),
       imagesRaw: (p.images || []).join(', ')
     });
     setError('');
@@ -77,6 +102,8 @@ export default function ProductsPage() {
       listedPrice: parseFloat(form.listedPrice),
       floorPrice: parseFloat(form.floorPrice),
       category: form.category || undefined,
+      sku: form.sku || undefined,
+      quantity: parseInt(form.quantity) || 0,
       images: images
     };
     
@@ -88,21 +115,31 @@ export default function ProductsPage() {
         await api.post('/products', body);
       }
       setShowModal(false);
+      toast(editing ? 'Product updated successfully' : 'Product created successfully');
       loadProducts();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to save product');
+      const msg = err instanceof Error ? err.message : 'Failed to save product';
+      setError(msg);
+      toast(msg, 'error');
     }
   };
 
-  const toggleStatus = async (p: Product) => {
+  const handleToggleStatusConfirm = async () => {
+    if (!confirmToggle) return;
+    const p = confirmToggle;
+    setConfirmToggle(null);
     try {
       if (p.status === 'ACTIVE') {
         await api.delete(`/products/${p.id}`);
+        toast('Product deactivated');
       } else {
         await api.patch(`/products/${p.id}`, { status: 'ACTIVE' });
+        toast('Product activated');
       }
       loadProducts();
-    } catch {}
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to update product status', 'error');
+    }
   };
 
   return (
@@ -130,7 +167,9 @@ export default function ProductsPage() {
           <thead>
             <tr>
               <th className="table-header text-left">Product</th>
+              <th className="table-header text-left">SKU</th>
               <th className="table-header text-left">Category</th>
+              <th className="table-header text-right">Stock</th>
               <th className="table-header text-right">Listed Price</th>
               <th className="table-header text-right hide-mobile">Floor Price</th>
               <th className="table-header text-center">Status</th>
@@ -156,7 +195,15 @@ export default function ProductsPage() {
                   </div>
                 </td>
                 <td className="table-cell">
+                  <span className="font-mono text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">{p.sku || '—'}</span>
+                </td>
+                <td className="table-cell">
                   <span className="badge badge-gray">{p.category || '—'}</span>
+                </td>
+                <td className="table-cell text-right">
+                   <div className={`font-bold ${p.quantity <= 0 ? 'text-red-600' : 'text-slate-700'}`}>
+                      {p.quantity}
+                   </div>
                 </td>
                 <td className="table-cell text-right font-mono font-semibold" style={{ color: 'var(--color-text-primary)' }}>
                   ${p.listedPrice.toLocaleString()}
@@ -180,7 +227,7 @@ export default function ProductsPage() {
                     </button>
                     <button onClick={() => openEdit(p)} className="btn-ghost text-xs px-2 py-1">Edit</button>
                     <button
-                      onClick={() => toggleStatus(p)}
+                      onClick={() => setConfirmToggle(p)}
                       className="btn-ghost text-xs px-2 py-1"
                       style={{ color: p.status === 'ACTIVE' ? 'var(--color-danger)' : 'var(--color-success)' }}
                     >
@@ -190,7 +237,14 @@ export default function ProductsPage() {
                 </td>
               </tr>
             ))}
-            {products.length === 0 && (
+            {loading && (
+              <tr>
+                <td colSpan={6} className="table-cell text-center py-12" style={{ color: 'var(--color-text-muted)' }}>
+                  Loading products…
+                </td>
+              </tr>
+            )}
+            {!loading && products.length === 0 && (
               <tr>
                 <td colSpan={6} className="table-cell text-center py-12" style={{ color: 'var(--color-text-muted)' }}>
                   No products yet. Create your first product to get started.
@@ -275,12 +329,26 @@ export default function ProductsPage() {
                     <input type="number" step="0.01" value={form.floorPrice} onChange={e => setForm({ ...form, floorPrice: e.target.value })} className="input-field" required />
                  </div>
 
-                 <div className="col-span-2">
+                  <div className="col-span-2 sm:col-span-1">
+                    <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
+                      SKU / Product ID <span style={{ color: 'var(--color-danger)' }}>*</span>
+                    </label>
+                    <input value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} className="input-field" placeholder="e.g. IPH-15-PRO-BLK" required />
+                  </div>
+
+                  <div className="col-span-2 sm:col-span-1">
+                    <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
+                      Inventory Stock <span style={{ color: 'var(--color-danger)' }}>*</span>
+                    </label>
+                    <input type="number" min="0" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} className="input-field" required />
+                  </div>
+
+                  <div className="col-span-2">
                     <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
                       Category
                     </label>
                     <input value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} className="input-field" placeholder="e.g. Electronics, Furniture" />
-                 </div>
+                  </div>
 
                  <div className="col-span-2">
                     <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
@@ -304,6 +372,21 @@ export default function ProductsPage() {
           </div>
         </div>
       )}
+
+      {/* Confirm deactivate / activate */}
+      <ConfirmDialog
+        isOpen={!!confirmToggle}
+        title={confirmToggle?.status === 'ACTIVE' ? 'Deactivate Product' : 'Activate Product'}
+        message={
+          confirmToggle?.status === 'ACTIVE'
+            ? `"${confirmToggle.name}" will be removed from the catalog. This action cannot be undone.`
+            : `"${confirmToggle?.name}" will become visible to customers again.`
+        }
+        confirmLabel={confirmToggle?.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+        onConfirm={handleToggleStatusConfirm}
+        onCancel={() => setConfirmToggle(null)}
+        variant={confirmToggle?.status === 'ACTIVE' ? 'danger' : 'default'}
+      />
 
       {/* FB Marketplace Preview Modal */}
       {showPreview && (

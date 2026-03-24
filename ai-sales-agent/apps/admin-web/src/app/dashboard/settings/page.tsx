@@ -66,16 +66,18 @@ export default function SettingsPage() {
           <h3 className="text-sm font-semibold mb-5" style={{ color: 'var(--color-text-primary)' }}>Channel Status</h3>
           <div className="space-y-1" style={{ borderTop: '1px solid var(--color-border)' }}>
             {[
-              { label: '💬 Messenger', status: 'Simulated' },
-              { label: '📱 WhatsApp', status: 'Simulated' },
-              { label: '📸 Instagram', status: 'Simulated' },
+              { icon: '💬', label: 'Messenger', status: 'Simulated' },
+              { icon: '📱', label: 'WhatsApp', status: 'Simulated' },
+              { icon: '📸', label: 'Instagram', status: 'Simulated' },
             ].map(ch => (
               <div
                 key={ch.label}
                 className="flex items-center justify-between py-3"
                 style={{ borderBottom: '1px solid var(--color-border)' }}
               >
-                <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>{ch.label}</span>
+                <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+                  <span aria-hidden="true">{ch.icon} </span>{ch.label}
+                </span>
                 <span className="badge badge-yellow">{ch.status}</span>
               </div>
             ))}
@@ -115,7 +117,7 @@ export default function SettingsPage() {
           <div className="space-y-0">
             {[
               { key: 'Version', value: '1.0.0 (Production)' },
-              { key: 'Database', value: 'SQLite / Prisma' },
+              { key: 'Database', value: 'PostgreSQL / Prisma' },
               { key: 'Runtime', value: 'Express / Node.js' },
               { key: 'Frontend', value: 'Next.js / Tailwind' },
             ].map((row, i, arr) => (

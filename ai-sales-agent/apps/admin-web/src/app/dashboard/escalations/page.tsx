@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useToast } from '@/hooks/useToast';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 interface Escalation {
   id: string; offeredPrice: number; floorPrice: number; reason: string; status: string; createdAt: string;
@@ -17,15 +19,19 @@ const channelColors: Record<string, string> = {
 };
 
 export default function EscalationsPage() {
+  const { toast } = useToast();
   const [escalations, setEscalations] = useState<Escalation[]>([]);
   const [filter, setFilter] = useState('');
+  const [confirmResolve, setConfirmResolve] = useState<string | null>(null);
 
   const load = async () => {
     try {
       const params = filter ? { status: filter } : undefined;
       const res = await api.get<{ success: boolean; data: Escalation[] }>('/escalations', params);
       if (res.success) setEscalations(res.data);
-    } catch {}
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to load escalations', 'error');
+    }
   };
 
   useEffect(() => { load(); }, [filter]);
@@ -33,8 +39,11 @@ export default function EscalationsPage() {
   const updateStatus = async (id: string, status: string) => {
     try {
       await api.patch(`/escalations/${id}/status`, { status });
+      toast(`Escalation marked as ${status.toLowerCase()}`);
       load();
-    } catch {}
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to update escalation', 'error');
+    }
   };
 
   return (
@@ -97,7 +106,7 @@ export default function EscalationsPage() {
                     )}
                     {e.status !== 'RESOLVED' && (
                       <button
-                        onClick={() => updateStatus(e.id, 'RESOLVED')}
+                        onClick={() => setConfirmResolve(e.id)}
                         className="btn-ghost text-xs px-2.5 py-1"
                         style={{ color: 'var(--color-success)' }}
                       >
@@ -118,6 +127,17 @@ export default function EscalationsPage() {
           </tbody>
         </table>
       </div>
+      <ConfirmDialog
+        isOpen={!!confirmResolve}
+        title="Resolve Escalation"
+        message="Mark this escalation as resolved? This action closes the escalation case."
+        confirmLabel="Resolve"
+        onConfirm={() => {
+          if (confirmResolve) updateStatus(confirmResolve, 'RESOLVED');
+          setConfirmResolve(null);
+        }}
+        onCancel={() => setConfirmResolve(null)}
+      />
     </div>
   );
 }

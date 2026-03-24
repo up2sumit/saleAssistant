@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { api } from '@/lib/api';
+import { useToast } from '@/hooks/useToast';
 
 interface Message {
   id: string; senderType: string; content: string; createdAt: string; metadata: Record<string, unknown> | null;
@@ -29,8 +30,10 @@ const statusBadge = (status: string) => {
 };
 
 export default function ConversationsPage() {
+  const { toast } = useToast();
   const [channel, setChannel] = useState('WHATSAPP');
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [loadError, setLoadError] = useState('');
   const [selectedConvo, setSelectedConvo] = useState<Conversation | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [message, setMessage] = useState('');
@@ -44,14 +47,18 @@ export default function ConversationsPage() {
     try {
       const res = await api.get<{ success: boolean; data: Conversation[] }>('/conversations', { channel });
       if (res.success) setConversations(res.data);
-    } catch {}
+    } catch {
+      setLoadError('Failed to load conversations. Please refresh.');
+    }
   }, [channel]);
 
   const loadProducts = async () => {
     try {
       const res = await api.get<{ success: boolean; data: Product[] }>('/products', { status: 'ACTIVE' });
       if (res.success) setProducts(res.data);
-    } catch {}
+    } catch {
+      toast('Failed to load products.', 'error');
+    }
   };
 
   useEffect(() => { loadConversations(); loadProducts(); }, [loadConversations]);
@@ -64,7 +71,9 @@ export default function ConversationsPage() {
     try {
       const res = await api.get<{ success: boolean; data: Conversation }>(`/conversations/${convo.id}`);
       if (res.success) setSelectedConvo(res.data);
-    } catch {}
+    } catch {
+      toast('Failed to load conversation. Please try again.', 'error');
+    }
   };
 
   const createConversation = async () => {
@@ -80,7 +89,9 @@ export default function ConversationsPage() {
         setSelectedProduct('');
         loadConversations();
       }
-    } catch {}
+    } catch {
+      toast('Failed to create conversation. Please try again.', 'error');
+    }
   };
 
   const sendMessage = async () => {
@@ -115,7 +126,9 @@ export default function ConversationsPage() {
       await api.patch(`/conversations/${selectedConvo.id}/product`, { productId });
       const res = await api.get<{ success: boolean; data: Conversation }>(`/conversations/${selectedConvo.id}`);
       if (res.success) setSelectedConvo(res.data);
-    } catch {}
+    } catch {
+      toast('Failed to assign product. Please try again.', 'error');
+    }
   };
 
   const formatStatus = (s: string) => s.replace(/_/g, ' ');
@@ -175,6 +188,9 @@ export default function ConversationsPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto">
+            {loadError && (
+              <p role="alert" className="text-xs text-center py-4 px-3" style={{ color: 'var(--color-danger)' }}>{loadError}</p>
+            )}
             {conversations.map(c => (
               <button
                 key={c.id}

@@ -56,6 +56,7 @@ export class NotificationService {
   }
 
   static async markAllAsRead() {
+    logger.info('Marking all notifications as read');
     return prisma.notification.updateMany({
       where: { read: false },
       data: { read: true },

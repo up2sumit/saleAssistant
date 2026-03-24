@@ -4,13 +4,22 @@ import { AuditService } from '../audit-logs/audit.service';
 import { AuditAction, ActorType } from 'shared-types';
 
 export class LeadService {
-  static async getAll(filters?: { status?: string }) {
+  static async getAll(
+    filters?: { status?: string },
+    pagination?: { skip: number; take: number },
+  ): Promise<[Awaited<ReturnType<typeof prisma.lead.findMany>>, number]> {
     const where = filters?.status ? { status: filters.status } : {};
-    return prisma.lead.findMany({
-      where,
-      include: { customer: true, product: true, conversation: true },
-      orderBy: { createdAt: 'desc' },
-    });
+    const [data, total] = await Promise.all([
+      prisma.lead.findMany({
+        where,
+        include: { customer: true, product: true, conversation: true },
+        orderBy: { createdAt: 'desc' },
+        skip: pagination?.skip,
+        take: pagination?.take,
+      }),
+      prisma.lead.count({ where }),
+    ]);
+    return [data, total];
   }
 
   static async getById(id: string) {

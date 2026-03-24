@@ -1,17 +1,39 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { AdminsService } from './admins.service';
 import { authGuard } from '../../core/middleware/auth.guard';
-import { UnauthorizedError, ForbiddenError } from '../../core/errors';
+import { BadRequestError, ForbiddenError } from '../../core/errors';
+import { getPagination, paginatedResponse } from '../../core/utils/pagination';
 
-const adminsRouter: Router = Router();
+// ============================================
+// SCHEMAS
+// ============================================
+
+const createAdminSchema = z.object({
+  name: z.string().min(1, 'Name is required').max(100),
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  role: z.enum(['ADMIN', 'SUPER_ADMIN']).default('ADMIN'),
+});
+
+const updateAdminSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  email: z.string().email('Invalid email address').optional(),
+  role: z.enum(['ADMIN', 'SUPER_ADMIN']).optional(),
+  active: z.boolean().optional(),
+});
+
+const resetPasswordSchema = z.object({
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+});
+
+export type CreateAdminInput = z.infer<typeof createAdminSchema>;
+export type UpdateAdminInput = z.infer<typeof updateAdminSchema>;
 
 // ============================================
 // HELPERS
 // ============================================
 
-/**
- * Middleware to ensure only SUPER_ADMIN can access certain routes
- */
 const superAdminOnly = (req: Request, res: Response, next: NextFunction) => {
   if (req.user?.role !== 'SUPER_ADMIN') {
     return next(new ForbiddenError('Super-admin access required'));
@@ -23,11 +45,14 @@ const superAdminOnly = (req: Request, res: Response, next: NextFunction) => {
 // ROUTES
 // ============================================
 
+const adminsRouter: Router = Router();
+
 // GET /api/admins — list all admins
 adminsRouter.get('/', authGuard, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const list = await AdminsService.listAdmins();
-    res.json({ success: true, data: list });
+    const pagination = getPagination(req);
+    const { data, total } = await AdminsService.listAdmins(pagination);
+    res.json(paginatedResponse(data, total, pagination));
   } catch (error) {
     next(error);
   }
@@ -36,8 +61,11 @@ adminsRouter.get('/', authGuard, async (req: Request, res: Response, next: NextF
 // POST /api/admins — create new admin
 adminsRouter.post('/', authGuard, superAdminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const admin = await AdminsService.createAdmin(req.body, req.user!.userId);
-    res.json({ success: true, data: admin });
+    const parsed = createAdminSchema.safeParse(req.body);
+    if (!parsed.success) throw new BadRequestError(parsed.error.errors[0]?.message || 'Invalid input');
+
+    const admin = await AdminsService.createAdmin(parsed.data, req.user!.userId);
+    res.status(201).json({ success: true, data: admin });
   } catch (error) {
     next(error);
   }
@@ -46,7 +74,10 @@ adminsRouter.post('/', authGuard, superAdminOnly, async (req: Request, res: Resp
 // PATCH /api/admins/:id — update admin info (role/status)
 adminsRouter.patch('/:id', authGuard, superAdminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const admin = await AdminsService.updateAdmin(req.params.id, req.body, req.user!.userId);
+    const parsed = updateAdminSchema.safeParse(req.body);
+    if (!parsed.success) throw new BadRequestError(parsed.error.errors[0]?.message || 'Invalid input');
+
+    const admin = await AdminsService.updateAdmin(req.params.id, parsed.data, req.user!.userId);
     res.json({ success: true, data: admin });
   } catch (error) {
     next(error);
@@ -56,7 +87,10 @@ adminsRouter.patch('/:id', authGuard, superAdminOnly, async (req: Request, res: 
 // PATCH /api/admins/:id/reset-password — manual reset by super-admin
 adminsRouter.patch('/:id/reset-password', authGuard, superAdminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    await AdminsService.resetPassword(req.params.id, req.body.password, req.user!.userId);
+    const parsed = resetPasswordSchema.safeParse(req.body);
+    if (!parsed.success) throw new BadRequestError(parsed.error.errors[0]?.message || 'Invalid input');
+
+    await AdminsService.resetPassword(req.params.id, parsed.data.password, req.user!.userId);
     res.json({ success: true, message: 'Password reset successfully' });
   } catch (error) {
     next(error);

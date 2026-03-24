@@ -5,13 +5,21 @@ import { AuditAction, ActorType } from 'shared-types';
 import { CreateProductInput, UpdateProductInput } from './product.validator';
 
 export class ProductService {
-  static async getAll(status?: string) {
+  static async getAll(
+    status?: string,
+    pagination?: { skip: number; take: number },
+  ): Promise<[ReturnType<typeof JSON.parse>[], number]> {
     const where = status ? { status } : {};
-    const products = await prisma.product.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-    });
-    return products.map(p => ({ ...p, images: JSON.parse(p.images) }));
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: pagination?.skip,
+        take: pagination?.take,
+      }),
+      prisma.product.count({ where }),
+    ]);
+    return [products.map(p => ({ ...p, images: JSON.parse(p.images) })), total];
   }
 
   static async getById(id: string) {
@@ -29,6 +37,8 @@ export class ProductService {
         floorPrice: data.floorPrice,
         category: data.category || null,
         images: JSON.stringify(data.images || []),
+        sku: data.sku || null,
+        quantity: data.quantity ?? 1,
       },
     });
 
@@ -38,7 +48,7 @@ export class ProductService {
       actorId: adminId,
       entityType: 'Product',
       entityId: product.id,
-      metadata: { name: product.name, listedPrice: product.listedPrice },
+      metadata: { name: product.name, listedPrice: product.listedPrice, sku: product.sku, quantity: product.quantity },
     });
 
     return { ...product, images: JSON.parse(product.images) };
@@ -65,6 +75,8 @@ export class ProductService {
         ...(data.category !== undefined && { category: data.category }),
         ...(data.images !== undefined && { images: JSON.stringify(data.images) }),
         ...(data.status !== undefined && { status: data.status }),
+        ...(data.sku !== undefined && { sku: data.sku }),
+        ...(data.quantity !== undefined && { quantity: data.quantity }),
       },
     });
 

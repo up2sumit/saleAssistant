@@ -6,7 +6,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -22,6 +22,10 @@ model AdminUser {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([active])
+  @@index([role])
 }
 
 // ============================================
@@ -33,6 +37,8 @@ model Product {
   description String
   listedPrice Float
   floorPrice  Float
+  quantity    Int      @default(1)
+  sku         String?  @unique
   category    String?
   images      String   @default("[]")
   status      String   @default("ACTIVE")
@@ -42,6 +48,10 @@ model Product {
   conversations Conversation[]
   leads         Lead[]
   escalations   Escalation[]
+
+  @@index([status])
+  @@index([category])
+  @@index([createdAt])
 }
 
 // ============================================
@@ -60,6 +70,9 @@ model Customer {
   conversations Conversation[]
   leads         Lead[]
   escalations   Escalation[]
+
+  @@index([sourceChannel])
+  @@index([createdAt])
 }
 
 // ============================================
@@ -82,6 +95,12 @@ model Conversation {
   messages    Message[]
   leads       Lead[]
   escalations Escalation[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([channel])
+  @@index([createdAt])
+  @@index([currentProductId])
 }
 
 // ============================================
@@ -96,6 +115,9 @@ model Message {
   createdAt      DateTime @default(now())
 
   conversation Conversation @relation(fields: [conversationId], references: [id])
+
+  @@index([conversationId])
+  @@index([createdAt])
 }
 
 // ============================================
@@ -116,6 +138,12 @@ model Lead {
   customer     Customer     @relation(fields: [customerId], references: [id])
   conversation Conversation @relation(fields: [conversationId], references: [id])
   product      Product      @relation(fields: [productId], references: [id])
+
+  @@index([customerId])
+  @@index([conversationId])
+  @@index([productId])
+  @@index([status])
+  @@index([createdAt])
 }
 
 // ============================================
@@ -136,6 +164,12 @@ model Escalation {
   conversation Conversation @relation(fields: [conversationId], references: [id])
   customer     Customer     @relation(fields: [customerId], references: [id])
   product      Product      @relation(fields: [productId], references: [id])
+
+  @@index([conversationId])
+  @@index([customerId])
+  @@index([productId])
+  @@index([status])
+  @@index([createdAt])
 }
 
 // ============================================
@@ -149,6 +183,9 @@ model Notification {
   read      Boolean  @default(false)
   metadata  String?
   createdAt DateTime @default(now())
+
+  @@index([read])
+  @@index([createdAt])
 }
 
 // ============================================
@@ -163,4 +200,8 @@ model AuditLog {
   entityId   String?
   metadata   String?
   createdAt  DateTime @default(now())
+
+  @@index([action])
+  @@index([actorId])
+  @@index([createdAt])
 }

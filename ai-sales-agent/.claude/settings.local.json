@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm exec:*)",
+      "Bash(cmd.exe /c \"psql --version 2>&1\")",
+      "Bash(cmd.exe /c \"where psql 2>&1\")",
+      "Bash(cmd.exe /c \"pg_isready --version 2>&1 & psql -V 2>&1 & echo done\")",
+      "Bash(cmd.exe /c \"dir \"\"C:\\\\Program Files\\\\PostgreSQL\"\" 2>&1\")",
+      "Bash(docker --version)",
+      "Bash(docker info:*)",
+      "Bash(pnpm add:*)",
+      "Bash(pnpm test:*)",
+      "Bash(pnpm lint:*)",
+      "Bash(printf '\\\\n/* ── Accessibility: Reduced Motion ─────────────────────────── */\\\\n@media \\(prefers-reduced-motion: reduce\\) {\\\\n  *,\\\\n  ::before,\\\\n  ::after {\\\\n    animation-duration: 0.01ms !important;\\\\n    animation-iteration-count: 1 !important;\\\\n    transition-duration: 0.01ms !important;\\\\n    scroll-behavior: auto !important;\\\\n  }\\\\n}\\\\n')",
+      "Bash(\"D:\\\\APP\\\\Projects\\\\Came\\\\Chat Assistant with FB\\\\ai-sales-agent\\\\apps\\\\admin-web\\\\src\\\\styles\\\\globals.css\")"
+    ]
+  }
+}

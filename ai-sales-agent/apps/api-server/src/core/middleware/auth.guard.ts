@@ -2,11 +2,13 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import { UnauthorizedError } from '../errors';
+import { tokenBlacklist } from '../services/token-blacklist';
 
 export interface AuthPayload {
   userId: string;
   email: string;
   role: string;
+  jti?: string;
 }
 
 declare global {
@@ -29,6 +31,10 @@ export function authGuard(req: Request, _res: Response, next: NextFunction): voi
 
     if (!decoded.userId || !decoded.email) {
       throw new UnauthorizedError('Invalid token payload');
+    }
+
+    if (decoded.jti && tokenBlacklist.isRevoked(decoded.jti)) {
+      throw new UnauthorizedError('Token has been revoked');
     }
 
     req.user = decoded;

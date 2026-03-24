@@ -1,5 +1,5 @@
 import { prisma } from '../../database/prisma/client';
-import { NotFoundError } from '../../core/errors';
+import { BadRequestError, NotFoundError } from '../../core/errors';
 import {
   ConversationStatus,
   SenderType,
@@ -20,19 +20,25 @@ import { CreateConversationInput } from './conversation.validator';
 import { logger } from '../../core/logger';
 
 export class ConversationService {
-  static async getAll(filters?: { channel?: string; status?: string }) {
+  static async getAll(
+    filters?: { channel?: string; status?: string },
+    pagination?: { skip: number; take: number },
+  ): Promise<[Awaited<ReturnType<typeof prisma.conversation.findMany>>, number]> {
     const where: Record<string, unknown> = {};
     if (filters?.channel) where.channel = filters.channel;
     if (filters?.status) where.status = filters.status;
 
-    return prisma.conversation.findMany({
-      where,
-      include: {
-        customer: true,
-        product: true,
-      },
-      orderBy: { updatedAt: 'desc' },
-    });
+    const [data, total] = await Promise.all([
+      prisma.conversation.findMany({
+        where,
+        include: { customer: true, product: true },
+        orderBy: { updatedAt: 'desc' },
+        skip: pagination?.skip,
+        take: pagination?.take,
+      }),
+      prisma.conversation.count({ where }),
+    ]);
+    return [data, total];
   }
 
   static async getById(id: string) {
@@ -63,7 +69,7 @@ export class ConversationService {
       email: data.customerEmail,
     });
 
-    // Check for existing active conversation on same channel
+    // Check for existing active conversation on same channel (ignoring product for switch detection)
     const existingConvo = await prisma.conversation.findFirst({
       where: {
         customerId: customer.id,
@@ -76,6 +82,43 @@ export class ConversationService {
     });
 
     if (existingConvo) {
+      logger.info(`🔍 [Conversation Lookup] Found active convo ${existingConvo.id} for customer ${customer.id}. Current Product: ${existingConvo.currentProductId}, New Product: ${data.productId}`);
+      
+      // PRODUCT SWITCH DETECTION: If a new productId is provided and it differs from the current one
+      if (data.productId && existingConvo.currentProductId !== data.productId) {
+        logger.info(`🔄 [Product Switch] Redirecting convo ${existingConvo.id} from ${existingConvo.currentProductId} to ${data.productId}`);
+        
+        await prisma.conversation.update({
+          where: { id: existingConvo.id },
+          data: { 
+            currentProductId: data.productId,
+            status: ConversationStatus.PRODUCT_DISCUSSION, // Reset to discussion for new product
+            lastOfferedPrice: null, // Wipe old price negotiations
+            agreedPrice: null,
+            escalated: false,
+            messages: {
+              deleteMany: {} // WIPE HISTORY ON PRODUCT SWITCH
+            }
+          }
+        });
+        
+        // Refresh the conversation object with the NEW product info
+        const updatedConvo = await prisma.conversation.findUnique({
+          where: { id: existingConvo.id },
+          include: { customer: true, product: true, messages: { orderBy: { createdAt: 'asc' } } }
+        });
+        
+        if (updatedConvo) {
+          return {
+            ...updatedConvo,
+            messages: updatedConvo.messages.map(m => ({
+              ...m,
+              metadata: m.metadata ? JSON.parse(m.metadata) : null,
+            })),
+          };
+        }
+      }
+
       return {
         ...existingConvo,
         messages: existingConvo.messages.map(m => ({
@@ -94,6 +137,8 @@ export class ConversationService {
       },
       include: { customer: true, product: true },
     });
+
+    logger.info(`✨ [New Conversation] Created convo ${conversation.id} for product ${data.productId}`);
 
     await AuditService.log({
       action: AuditAction.CONVERSATION_STARTED,
@@ -139,6 +184,7 @@ export class ConversationService {
     // 2. Run negotiation engine
     const decision = NegotiationService.evaluate({
       conversationStatus: conversation.status as ConversationStatus,
+      customerMessage: content,
       product: conversation.product
         ? {
             id: conversation.product.id,
@@ -146,10 +192,14 @@ export class ConversationService {
             description: conversation.product.description,
             listedPrice: conversation.product.listedPrice,
             floorPrice: conversation.product.floorPrice,
+            quantity: conversation.product.quantity,
           }
         : null,
       lastOfferedPrice: conversation.lastOfferedPrice,
-      customerMessage: content,
+      collectedDetails: {
+        name: conversation.customer.name,
+        phone: conversation.customer.phone || undefined,
+      },
     });
 
     // 3. Generate AI response
@@ -159,11 +209,37 @@ export class ConversationService {
       content: m.content,
     }));
 
+    // Check if returning customer (has other conversations)
+    const otherConversations = await prisma.conversation.findMany({
+      where: {
+        customerId: conversation.customerId,
+        id: { not: conversationId },
+        status: { in: [ConversationStatus.DEAL_AGREED, ConversationStatus.CLOSED] },
+        agreedPrice: { not: null },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 1,
+    });
+
+    const historicalAgreedPrice = otherConversations.length > 0 ? otherConversations[0].agreedPrice : null;
+
     const aiResponseText = await aiProvider.generateResponse({
       customerMessage: content,
       decision,
       conversationHistory,
       channel: conversation.channel,
+      customerName: conversation.customer.name,
+      isReturningCustomer: otherConversations.length > 0 || await prisma.conversation.count({
+        where: { customerId: conversation.customerId, id: { not: conversationId } }
+      }) > 0,
+      lastOfferedPrice: conversation.lastOfferedPrice,
+      agreedPrice: historicalAgreedPrice || conversation.agreedPrice,
+      collectedDetails: {
+        name: conversation.customer.name,
+        phone: conversation.customer.phone || undefined,
+        email: conversation.customer.email || undefined,
+        preferredContactMethod: conversation.customer.preferredContactMethod || undefined,
+      },
     });
 
     // 4. Save AI response
@@ -361,14 +437,19 @@ export class ConversationService {
     agreedPrice: number | null,
     detailsText: string
   ) {
-    // Extract details from customer message
-    const nameMatch = detailsText.match(/(?:name is|i'm|i am)\s+(\w+(?:\s+\w+)?)/i);
-    const phoneMatch = detailsText.match(/(?:phone|number|call|reach|contact)\s*(?:is|:)?\s*([\d\-+() ]{7,})/i);
-    const emailMatch = detailsText.match(/(?:email|mail)\s*(?:is|:)?\s*(\S+@\S+)/i);
+    // Extract details from customer message - more robust regexes
+    const nameMatch = detailsText.match(/(?:name is|i'm|i am)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i) 
+      || detailsText.match(/^([A-Za-z]+(?:\s+[A-Za-z]+)?)(?=\s+[\d\-+() ])/m)
+      || detailsText.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/m);
+    
+    const phoneMatch = detailsText.match(/(?:phone|number|call|reach|contact)\s*(?:is|:)?\s*([\d\-+() ]{7,})/i)
+      || detailsText.match(/(\+?[\d\-() ]{7,}\d)/);
+      
+    const emailMatch = detailsText.match(/(?:email|mail)\s*(?:is|:)?\s*(\S+@\S+\.\S+)/i);
 
     // Update customer with details if found
     const updateData: Record<string, string> = {};
-    if (nameMatch) updateData.name = nameMatch[1];
+    if (nameMatch) updateData.name = nameMatch[1].trim();
     if (phoneMatch) updateData.phone = phoneMatch[1].trim();
     if (emailMatch) updateData.email = emailMatch[1].trim();
 
@@ -376,6 +457,31 @@ export class ConversationService {
       await prisma.customer.update({
         where: { id: customerId },
         data: updateData,
+      });
+    }
+
+    // Atomic decrement of product quantity
+    let updatedProduct;
+    try {
+      updatedProduct = await prisma.product.update({
+        where: { id: productId, quantity: { gt: 0 } },
+        data: {
+          quantity: { decrement: 1 },
+        },
+      });
+    } catch (error: any) {
+      if (error.code === 'P2025') {
+        logger.warn(`OutOfStock error occurred during final lead creation for conversation ${conversationId}`);
+        throw new BadRequestError('Sorry, this item was just sold to another customer. We are now out of stock.');
+      }
+      throw error;
+    }
+
+    // If stock is exhausted, mark product as INACTIVE (optional but good for visibility)
+    if (updatedProduct.quantity === 0) {
+      await prisma.product.update({
+        where: { id: productId },
+        data: { status: 'INACTIVE' },
       });
     }
 
@@ -387,7 +493,7 @@ export class ConversationService {
         proposedPrice,
         agreedPrice,
         status: LeadStatus.NEW,
-        summary: `Customer details captured. ${detailsText.substring(0, 500)}`,
+        summary: `Customer details captured. Quantity decremented atomically. ${detailsText.substring(0, 500)}`,
       },
     });
 
@@ -401,13 +507,13 @@ export class ConversationService {
       actorType: ActorType.SYSTEM,
       entityType: 'Lead',
       entityId: lead.id,
-      metadata: { conversationId, proposedPrice, agreedPrice },
+      metadata: { conversationId, proposedPrice, agreedPrice, newQuantity: updatedProduct.quantity },
     });
 
     await NotificationService.create({
       type: NotificationType.LEAD_CREATED,
       title: 'New Lead Captured! 🎉',
-      message: `A new lead has been created from a ${conversationId ? 'conversation' : 'direct inquiry'}.`,
+      message: `Deal closed for $${agreedPrice}. Stock for ${updatedProduct.name} is now ${updatedProduct.quantity}.`,
       metadata: { leadId: lead.id, conversationId },
     });
 

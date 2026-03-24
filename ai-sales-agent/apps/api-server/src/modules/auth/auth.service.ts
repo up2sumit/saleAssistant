@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../database/prisma/client';
 import { env } from '../../config/env';
@@ -31,6 +32,7 @@ export class AuthService {
     };
 
     const token = jwt.sign(payload, env.JWT_SECRET, {
+      jwtid: crypto.randomUUID(),
       expiresIn: TOKEN_EXPIRY,
       issuer: 'ai-sales-agent',
       audience: 'admin-web',

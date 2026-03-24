@@ -19,9 +19,11 @@ export default function ActivityPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [loadError, setLoadError] = useState('');
   const pageSize = 20;
 
   const load = async () => {
+    setLoadError('');
     try {
       const res = await api.get<{ success: boolean; data: AuditLog[]; total: number }>('/audit-logs', {
         page: String(page), pageSize: String(pageSize),
@@ -30,7 +32,9 @@ export default function ActivityPage() {
         setLogs(res.data);
         setTotal(res.total);
       }
-    } catch {}
+    } catch {
+      setLoadError('Failed to load activity logs. Please refresh.');
+    }
   };
 
   useEffect(() => { load(); }, [page]);
@@ -47,6 +51,12 @@ export default function ActivityPage() {
           Immutable audit trail of all system operations
         </p>
       </div>
+
+      {loadError && (
+        <div role="alert" className="px-4 py-3 rounded-md text-sm" style={{ background: 'var(--color-danger-bg)', color: 'var(--color-danger)' }}>
+          {loadError}
+        </div>
+      )}
 
       <div className="card p-0 overflow-hidden">
         <table className="w-full">

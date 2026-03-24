@@ -1,4 +1,5 @@
 import { env } from '../../config/env';
+import { logger } from '../../core/logger';
 
 export class FacebookService {
   private static readonly GRAPH_API_URL = 'https://graph.facebook.com/v19.0';
@@ -8,13 +9,13 @@ export class FacebookService {
    */
   static async sendTextMessage(recipientId: string, text: string): Promise<void> {
     if (!env.FB_PAGE_ACCESS_TOKEN) {
-      console.warn('⚠️ FB_PAGE_ACCESS_TOKEN is not set. Skipping message send.');
+      logger.warn('FB_PAGE_ACCESS_TOKEN is not set. Skipping message send.');
       return;
     }
 
     try {
-      console.log(`📤 Sending FB message to ${recipientId}: "${text.substring(0, 50)}..."`);
-      
+      logger.info(`Sending FB message to ${recipientId}: "${text.substring(0, 50)}..."`);
+
       const response = await fetch(`${this.GRAPH_API_URL}/me/messages?access_token=${env.FB_PAGE_ACCESS_TOKEN}`, {
         method: 'POST',
         headers: {
@@ -32,16 +33,16 @@ export class FacebookService {
         throw new Error(`FB Graph API Error: ${JSON.stringify(data)}`);
       }
 
-      console.log('✅ FB message sent successfully:', data);
-    } catch (error: any) {
-      console.error('❌ Error sending FB message:', error.message);
+      logger.info('FB message sent successfully', { data });
+    } catch (error: unknown) {
+      logger.error('Error sending FB message', { error: error instanceof Error ? error.message : String(error) });
     }
   }
 
   /**
    * Send a generic template (e.g., for products)
    */
-  static async sendProductTemplate(recipientId: string, product: any): Promise<void> {
+  static async sendProductTemplate(recipientId: string, product: Record<string, unknown>): Promise<void> {
     if (!env.FB_PAGE_ACCESS_TOKEN) return;
 
     try {
@@ -83,8 +84,8 @@ export class FacebookService {
         const data = await response.json();
         throw new Error(`FB Graph API Template Error: ${JSON.stringify(data)}`);
       }
-    } catch (error: any) {
-      console.error('❌ Error sending FB template:', error.message);
+    } catch (error: unknown) {
+      logger.error('Error sending FB template', { error: error instanceof Error ? error.message : String(error) });
     }
   }
 }

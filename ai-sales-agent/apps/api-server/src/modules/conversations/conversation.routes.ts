@@ -3,6 +3,7 @@ import { ConversationService } from './conversation.service';
 import { createConversationSchema, sendMessageSchema } from './conversation.validator';
 import { authGuard } from '../../core/middleware/auth.guard';
 import { BadRequestError } from '../../core/errors';
+import { getPagination, paginatedResponse } from '../../core/utils/pagination';
 import { z } from 'zod';
 
 const conversationRouter: Router = Router();
@@ -15,8 +16,9 @@ conversationRouter.get('/', async (req: Request, res: Response, next: NextFuncti
       channel: req.query.channel as string | undefined,
       status: req.query.status as string | undefined,
     };
-    const conversations = await ConversationService.getAll(filters);
-    res.json({ success: true, data: conversations });
+    const pagination = getPagination(req);
+    const [data, total] = await ConversationService.getAll(filters, { skip: pagination.skip, take: pagination.limit });
+    res.json(paginatedResponse(data, total, pagination));
   } catch (error) { next(error); }
 });
 

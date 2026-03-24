@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../database/prisma/client';
 import { AuditAction, ActorType } from 'shared-types';
-
-const prisma = new PrismaClient();
 
 export class AuditService {
   static async log(params: {

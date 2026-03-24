@@ -3,6 +3,7 @@ import { ProductService } from './product.service';
 import { createProductSchema, updateProductSchema } from './product.validator';
 import { authGuard } from '../../core/middleware/auth.guard';
 import { BadRequestError } from '../../core/errors';
+import { getPagination, paginatedResponse } from '../../core/utils/pagination';
 
 const productRouter: Router = Router();
 
@@ -13,8 +14,9 @@ productRouter.use(authGuard);
 productRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const status = req.query.status as string | undefined;
-    const products = await ProductService.getAll(status);
-    res.json({ success: true, data: products });
+    const pagination = getPagination(req);
+    const [data, total] = await ProductService.getAll(status, { skip: pagination.skip, take: pagination.limit });
+    res.json(paginatedResponse(data, total, pagination));
   } catch (error) { next(error); }
 });
 

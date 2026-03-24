@@ -1,7 +1,17 @@
+import * as Sentry from '@sentry/node';
 import { env } from './config/env';
 import { createApp } from './app';
 import { logger } from './core/logger';
 import { prisma } from './database/prisma/client';
+
+if (env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: env.SENTRY_DSN,
+    environment: env.NODE_ENV,
+    tracesSampleRate: env.NODE_ENV === 'production' ? 0.1 : 1.0,
+  });
+  logger.info('Sentry error monitoring initialized');
+}
 
 async function main() {
   // Validate database connection

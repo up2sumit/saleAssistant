@@ -2,6 +2,7 @@ import { AIProvider } from './ai.provider';
 import { MockAIProvider } from './mock.provider';
 import { OpenAIProvider } from './openai.provider';
 import { env } from '../../config/env';
+import { logger } from '../../core/logger';
 
 let aiProviderInstance: AIProvider | null = null;
 
@@ -15,7 +16,7 @@ export function getAIProvider(): AIProvider {
 
   switch (env.AI_PROVIDER) {
     case 'openai':
-      console.log('🤖 Initializing OpenAI AI Provider...');
+      logger.info('Initializing OpenAI AI Provider');
       aiProviderInstance = new OpenAIProvider();
       break;
     case 'mock':

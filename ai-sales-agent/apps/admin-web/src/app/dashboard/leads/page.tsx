@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useToast } from '@/hooks/useToast';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 interface Lead {
   id: string; status: string; proposedPrice: number | null; agreedPrice: number | null; summary: string | null; createdAt: string;
@@ -22,16 +24,20 @@ const channelColors: Record<string, string> = {
 };
 
 export default function LeadsPage() {
+  const { toast } = useToast();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [filter, setFilter] = useState('');
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [confirmReject, setConfirmReject] = useState<{ id: string; name: string } | null>(null);
 
   const loadLeads = async () => {
     try {
       const params = filter ? { status: filter } : undefined;
       const res = await api.get<{ success: boolean; data: Lead[] }>('/leads', params);
       if (res.success) setLeads(res.data);
-    } catch {}
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to load leads', 'error');
+    }
   };
 
   useEffect(() => { loadLeads(); }, [filter]);
@@ -39,9 +45,12 @@ export default function LeadsPage() {
   const updateStatus = async (id: string, status: string) => {
     try {
       await api.patch(`/leads/${id}/status`, { status });
+      toast(`Lead status updated to ${status.replace(/_/g, ' ')}`);
       loadLeads();
       if (selectedLead?.id === id) setSelectedLead(prev => prev ? { ...prev, status } : null);
-    } catch {}
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to update lead status', 'error');
+    }
   };
 
   return (
@@ -172,7 +181,11 @@ export default function LeadsPage() {
                   {LEAD_STATUSES.map(s => (
                     <button
                       key={s}
-                      onClick={() => updateStatus(selectedLead.id, s)}
+                      onClick={() =>
+                        s === 'REJECTED'
+                          ? setConfirmReject({ id: selectedLead.id, name: selectedLead.customer.name })
+                          : updateStatus(selectedLead.id, s)
+                      }
                       className="text-xs px-2.5 py-1 rounded-md border transition-colors"
                       style={selectedLead.status === s ? {
                         background: 'var(--color-accent-light)',
@@ -194,6 +207,19 @@ export default function LeadsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        isOpen={!!confirmReject}
+        title="Reject Lead"
+        message={`Are you sure you want to reject the lead for ${confirmReject?.name}? This cannot be undone.`}
+        confirmLabel="Reject"
+        onConfirm={() => {
+          if (confirmReject) updateStatus(confirmReject.id, 'REJECTED');
+          setConfirmReject(null);
+        }}
+        onCancel={() => setConfirmReject(null)}
+        variant="danger"
+      />
     </div>
   );
 }

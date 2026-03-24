@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { EscalationService } from './escalation.service';
 import { authGuard } from '../../core/middleware/auth.guard';
 import { BadRequestError } from '../../core/errors';
+import { getPagination, paginatedResponse } from '../../core/utils/pagination';
 import { z } from 'zod';
 
 const escalationRouter: Router = Router();
@@ -10,8 +11,9 @@ escalationRouter.use(authGuard);
 escalationRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const filters = { status: req.query.status as string | undefined };
-    const escalations = await EscalationService.getAll(filters);
-    res.json({ success: true, data: escalations });
+    const pagination = getPagination(req);
+    const [data, total] = await EscalationService.getAll(filters, { skip: pagination.skip, take: pagination.limit });
+    res.json(paginatedResponse(data, total, pagination));
   } catch (error) { next(error); }
 });
 

@@ -4,6 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env';
+import { prisma } from './database/prisma/client';
 import { errorHandler } from './core/middleware/error.handler';
 import { requestLogger } from './core/middleware/request.logger';
 import { inputSanitizer } from './core/middleware/input.sanitizer';
@@ -70,6 +71,19 @@ export function createApp(): Application {
     message: { success: false, error: 'Too many requests, please try again later' },
   }));
 
+  // Raw body capture for the FB webhook route — required for signature verification
+  app.use(
+    `${env.API_PREFIX}/webhooks/fb`,
+    express.raw({ type: 'application/json', limit: '10kb' }),
+  );
+  // For any route that received a raw Buffer (only the FB webhook above),
+  // parse it into JSON before the route handler runs.
+  app.use((req, _res, next) => {
+    if (Buffer.isBuffer(req.body)) {
+      try { req.body = JSON.parse(req.body.toString()); } catch { req.body = {}; }
+    }
+    next();
+  });
   // Body parsers with size limits to prevent payload attacks
   app.use(express.json({ limit: '10kb' }));
   app.use(express.urlencoded({ extended: false, limit: '10kb' }));
@@ -86,8 +100,17 @@ export function createApp(): Application {
   // ==========================================
   // Health check
   // ==========================================
-  app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  app.get('/health', async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.json({ status: 'ok', timestamp: new Date().toISOString(), db: 'connected' });
+    } catch {
+      res.status(503).json({
+        status: 'degraded',
+        timestamp: new Date().toISOString(),
+        db: 'disconnected',
+      });
+    }
   });
 
   // ==========================================

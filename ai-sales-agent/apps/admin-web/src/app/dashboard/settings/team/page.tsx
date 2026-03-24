@@ -2,15 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useToast } from '@/hooks/useToast';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 interface Admin {
   id: string; email: string; name: string; role: string; active: boolean; createdAt: string;
 }
 
 export default function TeamPage() {
+  const { toast } = useToast();
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [me, setMe] = useState<Admin | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [confirmDeactivate, setConfirmDeactivate] = useState<Admin | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteForm, setInviteForm] = useState({ name: '', email: '', password: '', role: 'ADMIN' });
   const [inviteError, setInviteError] = useState('');
@@ -24,7 +29,9 @@ export default function TeamPage() {
       ]);
       if (adminsRes.success) setAdmins(adminsRes.data);
       if (meRes.success) setMe(meRes.data);
-    } catch {} finally {
+    } catch {
+      setLoadError('Failed to load team data. Please refresh.');
+    } finally {
       setLoading(false);
     }
   };
@@ -42,8 +49,8 @@ export default function TeamPage() {
         setInviteForm({ name: '', email: '', password: '', role: 'ADMIN' });
         loadData();
       }
-    } catch (err: any) {
-      setInviteError(err.message || 'Failed to invite admin');
+    } catch (err: unknown) {
+      setInviteError(err instanceof Error ? err.message : 'Failed to invite admin');
     } finally {
       setSubmitting(false);
     }
@@ -58,12 +65,15 @@ export default function TeamPage() {
         await api.patch(`/admins/${admin.id}`, { active: true });
       }
       loadData();
-    } catch {}
+    } catch {
+      toast('Failed to update admin status. Please try again.', 'error');
+    }
   };
 
   const isSuper = me?.role === 'SUPER_ADMIN';
 
   if (loading) return <div className="p-8 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>Loading team...</div>;
+  if (loadError) return <div role="alert" className="p-8 text-center text-sm" style={{ color: 'var(--color-danger)' }}>{loadError}</div>;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 animate-fade-in">
@@ -137,7 +147,7 @@ export default function TeamPage() {
                     <div className="flex items-center justify-center gap-2">
                       {admin.id !== me?.id && (
                         <button
-                          onClick={() => toggleStatus(admin)}
+                          onClick={() => admin.active ? setConfirmDeactivate(admin) : toggleStatus(admin)}
                           className="btn-ghost text-xs px-3 py-1.5"
                           style={{ color: admin.active ? 'var(--color-danger)' : 'var(--color-success)' }}
                         >
@@ -174,8 +184,9 @@ export default function TeamPage() {
               )}
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Full Name</label>
+                <label htmlFor="invite-name" className="block text-sm font-medium text-slate-700 mb-1.5">Full Name</label>
                 <input
+                  id="invite-name"
                   value={inviteForm.name}
                   onChange={e => setInviteForm({ ...inviteForm, name: e.target.value })}
                   className="input-field"
@@ -184,8 +195,9 @@ export default function TeamPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Email Address</label>
+                <label htmlFor="invite-email" className="block text-sm font-medium text-slate-700 mb-1.5">Email Address</label>
                 <input
+                  id="invite-email"
                   type="email"
                   value={inviteForm.email}
                   onChange={e => setInviteForm({ ...inviteForm, email: e.target.value })}
@@ -195,8 +207,9 @@ export default function TeamPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Initial Password</label>
+                <label htmlFor="invite-password" className="block text-sm font-medium text-slate-700 mb-1.5">Initial Password</label>
                 <input
+                  id="invite-password"
                   type="password"
                   value={inviteForm.password}
                   onChange={e => setInviteForm({ ...inviteForm, password: e.target.value })}
@@ -206,8 +219,9 @@ export default function TeamPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Role</label>
+                <label htmlFor="invite-role" className="block text-sm font-medium text-slate-700 mb-1.5">Role</label>
                 <select
+                  id="invite-role"
                   value={inviteForm.role}
                   onChange={e => setInviteForm({ ...inviteForm, role: e.target.value })}
                   className="select-field"
@@ -230,6 +244,19 @@ export default function TeamPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={!!confirmDeactivate}
+        title="Deactivate Admin"
+        message={`Deactivate ${confirmDeactivate?.name}? They will lose access to the dashboard immediately.`}
+        confirmLabel="Deactivate"
+        onConfirm={() => {
+          if (confirmDeactivate) toggleStatus(confirmDeactivate);
+          setConfirmDeactivate(null);
+        }}
+        onCancel={() => setConfirmDeactivate(null)}
+        variant="danger"
+      />
     </div>
   );
 }

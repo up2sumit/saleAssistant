@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import * as Sentry from '@sentry/node';
 import { AppError } from '../errors';
 import { logger } from '../logger';
 import { env } from '../../config/env';
@@ -18,7 +19,8 @@ export function errorHandler(
     return;
   }
 
-  // Never leak internal details to client
+  // Capture unexpected errors in Sentry (not business logic errors like 404/401)
+  Sentry.captureException(err);
   logger.error('Unhandled error:', err);
   res.status(500).json({
     success: false,
